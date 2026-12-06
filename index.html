@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knock drum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a playful workbench test: knock the table, hear a drum, see what the phone felt.
+   IDEA: the kitchen table is the drum; the phone lies on it like a pickup.
+   PICTURE: top-down wooden table with the phone on it; each knock sends a ripple and a jolt arrow.
+   COLOUR and TYPE: walnut table, paper-white panels, ink; red/amber/indigo for the three drums. Rubik.
+   LAYOUT: start button, the table, live readouts, teach pads, signal graph, knock log. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ec,#141110);--panel:light-dark(#ffffff,#1f1a17);--ink:light-dark(#1f1712,#f3ebe0);--mute:light-dark(#6b5d51,#b0a394);--line:light-dark(#e6dccf,#3a312b);--wood:#6e4326;--wood2:#8a5732;--p0:#d7263d;--p1:#e08a1e;--p2:light-dark(#3b3f8f,#8f95ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,40px) max(4vw,14px);max-width:1060px;margin:0 auto}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 8px}h2{font-size:20px;line-height:1.3;margin:0 0 10px}
+p{margin:0 0 10px;max-width:66ch}.mute{color:var(--mute);font-size:14px}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer}
+button.go{background:var(--p0);border-color:var(--p0);color:#fff;font-weight:700;font-size:18px;padding:0 26px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--p2);outline-offset:2px}
+button:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+#msg{margin:10px 0 0;font-weight:500;min-height:1.5em}#msg.bad{color:var(--p0)}
+.table{margin-top:14px;border-radius:18px;overflow:hidden;background:repeating-linear-gradient(92deg,var(--wood) 0 22px,var(--wood2) 22px 25px,var(--wood) 25px 61px,#7a4b2b 61px 63px);box-shadow:inset 0 0 60px rgba(0,0,0,.35)}
+#tbl{display:block;width:100%;height:auto;max-height:46vh}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.hud b{display:block;font-size:clamp(20px,4vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap}.hud span{font-size:13px;color:var(--mute)}
+.pads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pad{border-left:6px solid var(--c);}
+.pad b{font-size:20px}.pad .n{font-size:14px;color:var(--mute);margin:4px 0 8px}
+.pad.on{outline:3px solid var(--c);outline-offset:-3px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.fig{position:relative;height:150px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--mute);font-size:13px}
+input[type=range]{width:180px;accent-color:var(--p0)}
+label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+@media(max-width:700px){.hud{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.pads{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.pad{transition:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Knock drum</h1>
+  <p>Lay your phone flat on a <b>hard table</b> and knock on the table near it. The phone feels the vibration and plays a drum: <b>knock harder for louder</b>. Then teach it different knocks, like a palm slap or knocks on each side, to play different drums.</p>
+  <div class="row">
+    <button class="go" id="start">Start</button>
+    <label>Sensitivity <input type="range" id="sens" min="2" max="12" step="0.5" value="6"></label>
+  </div>
+  <p id="msg" role="status">Turn off silent mode so you can hear it. Works best on wood or laminate, not on a tablecloth.</p>
+
+  <div class="table">
+    <svg id="tbl" viewBox="0 0 600 340" aria-label="Table with the phone on it; ripples show each knock">
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="300" cy="170" r="150" fill="url(#glow)"/>
+      <g id="ripples"></g>
+      <rect x="262" y="96" width="76" height="148" rx="14" fill="#0e0c0b" stroke="#2c2825" stroke-width="3"/>
+      <rect x="268" y="104" width="64" height="132" rx="9" fill="#1d2633"/>
+      <rect x="288" y="108" width="24" height="6" rx="3" fill="#0e0c0b"/>
+      <text x="300" y="282" text-anchor="middle" font-size="13" fill="#f3e6d6" opacity=".8">top of phone points up</text>
+      <line id="arrow" x1="300" y1="170" x2="300" y2="170" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      <circle id="arrowHead" cx="300" cy="170" r="0" fill="#fff"/>
+      <text id="hitName" x="300" y="70" text-anchor="middle" font-size="30" font-weight="700" fill="#fff"></text>
+    </svg>
+  </div>
+
+  <section class="hud">
+    <div class="card"><b id="hStr">–</b><span>Last knock strength</span></div>
+    <div class="card"><b id="hDir">–</b><span>Jolt direction</span></div>
+    <div class="card"><b id="hCount">0</b><span>Knocks felt</span></div>
+    <div class="card"><b id="hRate">–</b><span>Sensor readings / second</span></div>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <h2>Teach your drums</h2>
+    <p class="mute">Press Teach, then knock the same way 6 times. Try a palm slap for Dum, a knuckle knock left of the phone for Tom, and a fingertip knock on the right for Tak. Untaught, every knock plays Tom.</p>
+    <div class="pads" id="pads"></div>
+    <div class="row" style="margin-top:10px"><button id="forget">Forget all</button><span class="mute" id="teachMsg"></span></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>Vibration</h2><p class="mute">Movement felt by the phone over the last 3 seconds. The dashed line is the knock threshold.</p><div class="fig"><canvas id="cv"></canvas></div></div>
+    <div class="card"><h2>Knock log</h2>
+      <table><thead><tr><th>Drum</th><th>Strength</th><th>Direction</th><th>Up/down</th><th>Match</th></tr></thead><tbody id="log"><tr><td colspan="5" class="mute" style="text-align:left">No knocks yet.</td></tr></tbody></table>
+    </div>
+  </section>
+  <p class="mute" style="margin-top:14px">Direction and up/down show which way the first jolt pushed the phone. If they look different for different kinds of knock, teaching will tell them apart. If not, every knock will sound the same.</p>
+</main>
+
+<script>
+/*KNOCK-START*/
+const DRUMS=[{name:'Dum',f:80,decay:0.65,bp:400},{name:'Tom',f:180,decay:0.4,bp:1200},{name:'Tak',f:340,decay:0.18,bp:2600}];
+class KnockDetector{
+  constructor(o={}){this.k=o.k??6;this.minThr=o.minThr??0.05;this.refr=o.refractoryMs??90;this.base=null;this.noise=0.05;this.until=-1e9;this.last=0}
+  thr(){return this.k*Math.max(this.minThr,this.noise)}
+  update(s){if(!this.base){this.base={x:s.x,y:s.y,z:s.z};return null}
+    const d={x:s.x-this.base.x,y:s.y-this.base.y,z:s.z-this.base.z},m=Math.hypot(d.x,d.y,d.z),thr=this.thr();this.last=m;
+    const a=0.15;this.base.x+=a*(s.x-this.base.x);this.base.y+=a*(s.y-this.base.y);this.base.z+=a*(s.z-this.base.z);
+    if(s.t<this.until)return null;
+    if(m>thr){this.until=s.t+this.refr;return {t:s.t,strength:m,thr,dx:d.x/m,dy:d.y/m,dz:d.z/m,dir:Math.atan2(d.y,d.x)}}
+    this.noise+=0.03*(Math.min(m,this.noise*3)-this.noise);return null}
+}
+const featureOf=k=>[k.dx,k.dy,k.dz,0.5*Math.log(k.strength/k.thr)];
+function centroid(fs){const c=[0,0,0,0];fs.forEach(f=>f.forEach((v,i)=>c[i]+=v/fs.length));return c}
+function classify(f,cents){let best=-1,bd=Infinity,sd=Infinity;cents.forEach((c,i)=>{if(!c)return;const d=Math.hypot(...f.map((v,j)=>v-c[j]));if(d<bd){sd=bd;bd=d;best=i}else if(d<sd)sd=d});
+  return best<0?null:{pad:best,dist:bd,margin:isFinite(sd)?sd/Math.max(bd,1e-6):Infinity}}
+function volumeOf(k){return Math.max(0.12,Math.min(1,0.15+0.4*Math.log(k.strength/k.thr)))}
+/*KNOCK-END*/
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const det=new KnockDetector();let ctx=null,running=false,count=0,teach=null,stamps=[],trace=[],knockMarks=[],log=[];
+let train=[[],[],[]];try{const s=JSON.parse(localStorage.getItem('knockTrain')||'null');if(Array.isArray(s)&&s.length===3)train=s}catch(e){}
+const save=()=>{try{localStorage.setItem('knockTrain',JSON.stringify(train))}catch(e){}};
+const cents=()=>train.map(t=>t.length>=3?centroid(t):null);
+const msg=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
+const col=i=>`var(--p${i})`;
+
+function renderPads(){$('pads').innerHTML=DRUMS.map((d,i)=>`<div class="card pad${teach&&teach.pad===i?' on':''}" style="--c:${col(i)}"><b>${d.name}</b><div class="n">${train[i].length?train[i].length+' knocks taught':'Not taught'}${teach&&teach.pad===i?` · knock ${6-teach.left+1} of 6`:''}</div><button data-teach="${i}" ${running?'':'disabled'}>${teach&&teach.pad===i?'Cancel':'Teach'}</button> <button data-play="${i}">Hear</button></div>`).join('')}
+
+function ensureCtx(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});ctx.out=ctx.createDynamicsCompressor();ctx.out.connect(ctx.destination)}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(ctx.state!=='running')ctx.resume();return ctx}
+function playDrum(i,vel){const c=ensureCtx(),z=DRUMS[i],t=c.currentTime,g=0.9*vel;
+  const o=c.createOscillator(),og=c.createGain();o.frequency.setValueAtTime(z.f*1.8,t);o.frequency.exponentialRampToValueAtTime(z.f,t+0.04);
+  og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(g,t+0.003);og.gain.exponentialRampToValueAtTime(0.0005,t+z.decay);o.connect(og).connect(c.out);o.start(t);o.stop(t+z.decay+0.05);
+  const nb=c.createBuffer(1,Math.round(c.sampleRate*0.08),c.sampleRate),d=nb.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1;
+  const ns=c.createBufferSource(),bp=c.createBiquadFilter(),ng=c.createGain();ns.buffer=nb;bp.type='bandpass';bp.frequency.value=z.bp;
+  ng.gain.setValueAtTime(g*(i===2?0.6:0.3),t);ng.gain.exponentialRampToValueAtTime(0.0005,t+0.06);ns.connect(bp).connect(ng).connect(c.out);ns.start(t)}
+
+function show(i,vel,k){$('hitName').textContent=DRUMS[i].name;$('hitName').setAttribute('fill',getComputedStyle(document.body).getPropertyValue('--p'+i).trim()||'#fff');
+  const ns='http://www.w3.org/2000/svg',r=document.createElementNS(ns,'circle');r.setAttribute('cx',300);r.setAttribute('cy',170);r.setAttribute('fill','none');r.setAttribute('stroke','#fff');$('ripples').appendChild(r);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(r.animate&&!reduce){r.animate([{r:'60px',opacity:0.9,strokeWidth:2+vel*8},{r:'170px',opacity:0,strokeWidth:1}],{duration:500,easing:'ease-out'}).onfinish=()=>r.remove()}else setTimeout(()=>r.remove(),300);
+  if(k){const L=40+60*vel,x2=300+k.dx*L,y2=170-k.dy*L;$('arrow').setAttribute('x2',x2);$('arrow').setAttribute('y2',y2);$('arrowHead').setAttribute('cx',x2);$('arrowHead').setAttribute('cy',y2);$('arrowHead').setAttribute('r',7)}}
+
+function onMotion(e){const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:e.accelerationIncludingGravity;if(!a||a.x==null)return;
+  const t=performance.now();stamps.push(t);while(stamps.length&&t-stamps[0]>1000)stamps.shift();
+  const k=det.update({x:a.x,y:a.y,z:a.z,t});trace.push({t,m:det.last,thr:det.thr()});while(trace.length&&t-trace[0].t>3000)trace.shift();
+  if(!k)return;count++;knockMarks.push(t);const f=featureOf(k),vel=volumeOf(k);
+  if(teach){train[teach.pad].push(f);playDrum(teach.pad,vel);show(teach.pad,vel,k);if(--teach.left<=0){$('teachMsg').textContent=`${DRUMS[teach.pad].name} learned.`;teach=null;save()}renderPads();addLog(k,teach?null:null,'taught');hud(k);return}
+  const c=classify(f,cents()),pad=c?c.pad:1;playDrum(pad,vel);show(pad,vel,k);addLog(k,pad,c?(c.margin>1.5?'clear':'close call'):'untaught');hud(k)}
+
+function hud(k){$('hStr').textContent=(k.strength/k.thr).toFixed(1)+'×';const deg=Math.round((k.dir*180/Math.PI+360)%360);
+  const side=['right','up','left','down'][Math.round(((deg+360)%360)/90)%4];$('hDir').textContent=Math.abs(k.dz)>0.85?'straight '+(k.dz>0?'up':'down'):side+' '+deg+'°';$('hCount').textContent=count}
+function addLog(k,pad,match){log.unshift({pad,str:k.strength/k.thr,deg:Math.round((k.dir*180/Math.PI+360)%360),dz:k.dz,match});log=log.slice(0,10);
+  $('log').innerHTML=log.map(l=>`<tr><td style="color:${l.pad==null?'var(--mute)':col(l.pad)}">${l.pad==null?'teaching':DRUMS[l.pad].name}</td><td>${l.str.toFixed(1)}×</td><td>${l.deg}°</td><td>${l.dz>=0?'+':''}${l.dz.toFixed(2)}</td><td>${l.match}</td></tr>`).join('')}
+
+function draw(){requestAnimationFrame(draw);$('hRate').textContent=running?stamps.length:'–';const c=$('cv'),r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  if(c.width!==Math.round(r.width*dpr)){c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr)}const g=c.getContext('2d'),W=r.width,H=r.height;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  if(!trace.length){g.fillStyle=getComputedStyle(document.body).getPropertyValue('--mute');g.font='13px Rubik,sans-serif';g.fillText(running?'Waiting for sensor readings…':'Press Start',4,18);return}
+  const now=performance.now(),mx=Math.max(...trace.map(p=>Math.max(p.m,p.thr*2))),x=t=>W-(now-t)/3000*W,y=v=>H-4-v/mx*(H-10),ink=getComputedStyle(document.body).getPropertyValue('--ink').trim();
+  g.strokeStyle=getComputedStyle(document.body).getPropertyValue('--mute').trim();g.setLineDash([4,4]);g.beginPath();trace.forEach((p,i)=>i?g.lineTo(x(p.t),y(p.thr)):g.moveTo(x(p.t),y(p.thr)));g.stroke();g.setLineDash([]);
+  g.strokeStyle=ink;g.lineWidth=1.5;g.beginPath();trace.forEach((p,i)=>i?g.lineTo(x(p.t),y(p.m)):g.moveTo(x(p.t),y(p.m)));g.stroke();
+  knockMarks=knockMarks.filter(t=>now-t<3000);g.fillStyle='#d7263d';knockMarks.forEach(t=>{g.beginPath();g.arc(x(t),8,4,0,7);g.fill()})}
+
+async function start(){ensureCtx();
+  if(typeof DeviceMotionEvent==='undefined'){msg('This browser has no motion sensor access.',true);return}
+  if(typeof DeviceMotionEvent.requestPermission==='function'){try{const p=await DeviceMotionEvent.requestPermission();if(p!=='granted'){msg('Motion access was refused. Close the tab, reopen the page and press Start again, then tap Allow.',true);return}}catch(e){msg('Motion permission failed: '+e.message,true);return}}
+  window.addEventListener('devicemotion',onMotion);running=true;$('start').textContent='Listening';$('start').disabled=true;renderPads();
+  msg('Knock on the table next to the phone.');setTimeout(()=>{if(!stamps.length)msg('No motion readings yet. This needs a phone; laptops and desktops have no accelerometer.',true)},2000)}
+
+$('start').addEventListener('click',start);
+$('sens').addEventListener('input',e=>{det.k=14-(+e.target.value)});det.k=14-6;
+$('pads').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.play!=null){playDrum(+b.dataset.play,0.8);show(+b.dataset.play,0.8,null);return}
+  const i=+b.dataset.teach;if(teach&&teach.pad===i){teach=null;$('teachMsg').textContent='';}else{teach={pad:i,left:6};train[i]=[];$('teachMsg').textContent=`Knock the way you want ${DRUMS[i].name} to sound, 6 times.`}renderPads()});
+$('forget').addEventListener('click',()=>{train=[[],[],[]];teach=null;save();renderPads();$('teachMsg').textContent='All drums forgotten.'});
+renderPads();draw();
+}
+</script>
+</body>
+</html>
